@@ -427,19 +427,8 @@
         </nav>
       </div>
 
-      <!-- Signed-in User Card -->
-      <div class="px-3 pt-3">
-        <div class="bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xs flex items-center gap-2.5">
-          <div id="sidebarUserAvatar" class="w-9 h-9 rounded-full bg-ncms-cyanLight border border-ncms-cyan/30 text-ncms-cyan text-xs font-extrabold flex items-center justify-center overflow-hidden shrink-0">NA</div>
-          <div class="min-w-0 flex-1">
-            <div id="sidebarUserName" class="text-[11px] font-bold text-slate-800 truncate">NCMS Administrator</div>
-            <div id="sidebarUserRole" class="text-[10px] text-slate-500 truncate">Administrator</div>
-          </div>
-          <button type="button" onclick="logoutUser()" title="Sign out" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
-      </div>
+      <!-- Signed-in User Card moved to the top-right profile menu (per request) -->
+      <div class="px-3 pt-3 hidden"></div>
 
       <!-- Bottom Supabase Connection Status Card -->
       <div class="p-3 border-t border-slate-100 bg-slate-50/70">
@@ -478,6 +467,29 @@
             <span>⚡ LIVE TXN</span>
           </span>
           <span id="topbarUserChip" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600"></span>
+          <div class="relative shrink-0" id="profileMenuWrap">
+            <button type="button" onclick="toggleProfileMenu(event)" class="inline-flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border border-slate-200 bg-white hover:border-ncms-cyan/60 hover:shadow-sm transition">
+              <span id="headerUserAvatar" class="w-7 h-7 rounded-full bg-ncms-cyanLight border border-ncms-cyan/30 text-ncms-cyan text-[10px] font-extrabold flex items-center justify-center overflow-hidden shrink-0">NA</span>
+              <span class="hidden md:block text-left leading-tight">
+                <span id="headerUserName" class="block text-[11px] font-bold text-slate-800 max-w-[150px] truncate">NCMS Administrator</span>
+                <span id="headerUserRole" class="block text-[9px] text-slate-500 max-w-[150px] truncate">Administrator</span>
+              </span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+            </button>
+            <div id="profileMenu" class="hidden absolute right-0 top-full mt-2 w-60 bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden z-40">
+              <div class="px-4 pt-3 pb-3 bg-slate-50 border-b border-slate-100 flex items-center gap-3">
+                <span id="profileMenuAvatar" class="w-9 h-9 rounded-full bg-ncms-cyanLight border border-ncms-cyan/30 text-ncms-cyan text-xs font-extrabold flex items-center justify-center overflow-hidden shrink-0">NA</span>
+                <div class="min-w-0">
+                  <p id="profileMenuName" class="text-xs font-bold text-slate-900 truncate">NCMS Administrator</p>
+                  <p id="profileMenuEmail" class="text-[10px] text-slate-500 truncate">—</p>
+                  <span id="profileMenuRole" class="inline-flex mt-1 px-2 py-0.5 rounded-full bg-ncms-cyanLight text-ncms-cyan text-[9px] font-bold">Administrator</span>
+                </div>
+              </div>
+              <button type="button" onclick="logoutUser()" class="w-full flex items-center gap-2.5 px-4 py-2.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 transition">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign out
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -486,21 +498,7 @@
 
         <!-- VIEW 1: DASHBOARD -->
         <section id="view-dashboard" class="space-y-3 view-scroll">
-          <div class="dash-hero rounded-xl overflow-hidden p-4 sm:p-5 text-white shadow-lg">
-            <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="ncms-logo-img w-24 h-10 bg-white rounded-lg px-2 py-1 shrink-0 shadow-md"></div>
-                <div class="min-w-0">
-                  <h2 id="dashHeroGreeting" class="text-lg sm:text-xl font-extrabold tracking-tight truncate">Good day, NCMS Administrator</h2>
-                  <p class="text-[11px] text-white/75 font-medium">Your mobilization command center — requisitions, agency SLAs &amp; pipeline health, live.</p>
-                </div>
-              </div>
-              <div class="text-left sm:text-right shrink-0">
-                <div id="dashHeroClock" class="text-xl font-black tabular-nums tracking-tight">--:--:--</div>
-                <div id="dashHeroDate" class="text-[10px] font-semibold text-white/70 uppercase tracking-wider">—</div>
-              </div>
-            </div>
-          </div>
+          <!-- Dashboard greeting hero removed (per request) -->
           <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
             <div class="bg-white rounded-xl border border-slate-200/90 border-t-2 border-t-ncms-cyan p-2.5 shadow-xs">
               <div class="flex items-center justify-between">
@@ -1374,6 +1372,7 @@ CREATE TABLE IF NOT EXISTS public.app_users (
   job_title TEXT,
   department TEXT,
   phone TEXT,
+  password TEXT,
   role TEXT NOT NULL DEFAULT 'Operation',
   permissions TEXT[] NOT NULL DEFAULT ARRAY['dashboard','requisitions','candidates','agencies','admin','salarymaster','email','database']::text[],
   status TEXT NOT NULL DEFAULT 'Active' CHECK (status IN ('Active', 'Suspended')),
@@ -1770,20 +1769,22 @@ CREATE TRIGGER on_auth_user_provisioned
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_auth_user_provisioned();
 -- ============================================================================
--- 8. DEFAULT SUPER ADMIN (Kasam Sayed) + user phone column
+-- 8. DEFAULT SUPER ADMIN (Kasam Sayed) + user phone & password columns
 --    NOTE: re-running section 8 removes every OTHER app_users row and restores
 --    Kasam Sayed as the single Super Admin with full module access.
 -- ============================================================================
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS password TEXT;
 
 DELETE FROM public.app_users WHERE lower(email) <> 'kasam.sayed@ncms.com.sa';
 
 INSERT INTO public.app_users
-  (full_name, email, phone, job_title, department, role, permissions, status, auth_source)
+  (full_name, email, phone, password, job_title, department, role, permissions, status, auth_source)
 VALUES
   ('Kasam Sayed',
    'kasam.sayed@ncms.com.sa',
    '+966 568864413',
+   'Ncms@2030',
    'Business Intelligence Specialist',
    'Business Intelligence',
    'Super Admin',
@@ -1793,6 +1794,7 @@ VALUES
 ON CONFLICT (email) DO UPDATE SET
   full_name = EXCLUDED.full_name,
   phone = EXCLUDED.phone,
+  password = EXCLUDED.password,
   job_title = EXCLUDED.job_title,
   department = EXCLUDED.department,
   role = EXCLUDED.role,
@@ -2190,6 +2192,15 @@ ON CONFLICT (email) DO UPDATE SET
           <div>
             <label class="block text-[11px] font-semibold text-slate-700 mb-1">Phone</label>
             <input id="uPhone" type="text" placeholder="+966 5X XXX XXXX" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Password <span class="text-[10px] font-normal text-slate-400">(CRM login)</span></label>
+            <div class="relative">
+              <input id="uPassword" type="password" placeholder="Set a login password" autocomplete="new-password" class="w-full px-2.5 py-1.5 pr-8 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
+              <button type="button" onclick="togglePasswordField('uPassword', this)" class="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-ncms-cyan transition" title="Show / hide password">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-700 mb-1">Account Status</label>
@@ -7608,9 +7619,22 @@ ON CONFLICT (email) DO UPDATE SET
     function updateUserChips() {
       const p = getUserProfile();
       setUserAvatarImage('userProfileAvatar', p);
-      setUserAvatarImage('sidebarUserAvatar', p);
-      document.getElementById('sidebarUserName').textContent = p.fullName;
-      document.getElementById('sidebarUserRole').textContent = p.role;
+      setUserAvatarImage('headerUserAvatar', p);
+      setUserAvatarImage('profileMenuAvatar', p);
+      const sbName = document.getElementById('sidebarUserName');
+      if (sbName) sbName.textContent = p.fullName;
+      const sbRole = document.getElementById('sidebarUserRole');
+      if (sbRole) sbRole.textContent = p.role;
+      const hdName = document.getElementById('headerUserName');
+      if (hdName) hdName.textContent = p.fullName;
+      const hdRole = document.getElementById('headerUserRole');
+      if (hdRole) hdRole.textContent = p.role;
+      const pmName = document.getElementById('profileMenuName');
+      if (pmName) pmName.textContent = p.fullName;
+      const pmEmail = document.getElementById('profileMenuEmail');
+      if (pmEmail) pmEmail.textContent = p.email || '—';
+      const pmRole = document.getElementById('profileMenuRole');
+      if (pmRole) pmRole.textContent = p.role;
       const chip = document.getElementById('topbarUserChip');
       if (chip) chip.textContent = `${p.fullName} • ${p.role}`;
       const pvN = document.getElementById('userProfilePreviewName');
@@ -7832,6 +7856,29 @@ ON CONFLICT (email) DO UPDATE SET
       if (window.lucide) lucide.createIcons();
     }
 
+    function toggleProfileMenu(ev) {
+      if (ev) ev.stopPropagation();
+      const m = document.getElementById('profileMenu');
+      if (m) m.classList.toggle('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    document.addEventListener('click', function (ev) {
+      const wrap = document.getElementById('profileMenuWrap');
+      const m = document.getElementById('profileMenu');
+      if (!m || m.classList.contains('hidden')) return;
+      if (wrap && !wrap.contains(ev.target)) m.classList.add('hidden');
+    });
+
+    function togglePasswordField(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.type = el.type === 'password' ? 'text' : 'password';
+      if (btn && window.lucide) {
+        btn.innerHTML = `<i data-lucide="${el.type === 'password' ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>`;
+        lucide.createIcons();
+      }
+    }
+
     function updateUserPermCount() {
       const total = document.querySelectorAll('#userPermWrap input[data-perm]').length;
       const checked = document.querySelectorAll('#userPermWrap input[data-perm]:checked').length;
@@ -7849,6 +7896,12 @@ ON CONFLICT (email) DO UPDATE SET
       document.getElementById('uRole').value = u ? (u.role || 'Operation') : 'Operation';
       document.getElementById('uEmail').value = u ? (u.email || '') : '';
       document.getElementById('uPhone').value = u ? (u.phone || '') : '';
+      const pwEl = document.getElementById('uPassword');
+      if (pwEl) {
+        pwEl.value = '';
+        pwEl.type = 'password';
+        pwEl.placeholder = editId ? 'Leave blank to keep current password' : 'Set a login password';
+      }
       document.getElementById('uStatus').value = u ? (u.status || 'Active') : 'Active';
       document.querySelectorAll('#userPermWrap input[data-perm]').forEach(cb => {
         cb.checked = u ? (Array.isArray(u.permissions) && u.permissions.includes(cb.dataset.perm)) : true;
@@ -7876,6 +7929,8 @@ ON CONFLICT (email) DO UPDATE SET
         showToast('Grant at least one module — or the account sees nothing.', 'error');
         return;
       }
+      const pwEl = document.getElementById('uPassword');
+      const pw = pwEl ? pwEl.value : '';
       const payload = {
         full_name: fullName,
         email,
@@ -7886,13 +7941,45 @@ ON CONFLICT (email) DO UPDATE SET
         status: document.getElementById('uStatus').value,
         permissions
       };
+      if (pw) payload.password = pw;
+
+      // Live Supabase write — if the table is missing a column (PostgREST
+      // PGRST204, e.g. phone or password), retry without it so the record still
+      // saves, and surface the exact ALTER TABLE statement to run once.
+      const missingColFromError = (err) => {
+        const msg = String((err && (err.message || err)) || '');
+        const m = /Could not find the '([^']+)' column/i.exec(msg) || /column ["']?(\w+)["']? of relation/i.exec(msg);
+        const col = m && (m[1] || m[2]);
+        return col && payload.hasOwnProperty(col) ? col : null;
+      };
+      const fixSqlFor = (cols) => (Array.isArray(cols) ? cols : [cols]).map(c => `ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS ${c} TEXT;`).join('\n');
+      const supabaseUserWrite = async (write) => {
+        let body = Object.assign({}, payload);
+        const missing = [];
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const { data, error } = await write(body);
+          if (!error) {
+            if (missing.length) {
+              const sql = fixSqlFor(missing);
+              try { if (navigator.clipboard) navigator.clipboard.writeText(sql); } catch (e) {}
+              showToast(`User saved, but Supabase is missing column(s): ${missing.join(', ')}. Run this once in the SQL editor (copied to clipboard): ${sql}`, 'error');
+            }
+            return data;
+          }
+          const col = missingColFromError(error);
+          if (!col || !body.hasOwnProperty(col)) { showToast(error.message, 'error'); return null; }
+          missing.push(col);
+          delete body[col];
+        }
+        return null;
+      };
 
       if (editId) {
         const u = state.users.find(x => x.id === editId);
         if (!u) return;
         if (state.isLiveSupabase && state.supabase && isSupabaseUuid(editId)) {
-          const { data, error } = await state.supabase.from('app_users').update(payload).eq('id', editId).select().single();
-          if (error) { showToast(error.message, 'error'); return; }
+          const data = await supabaseUserWrite(p => state.supabase.from('app_users').update(p).eq('id', editId).select().single());
+          if (!data) return;
           Object.assign(u, data);
         } else {
           Object.assign(u, payload);
@@ -7900,8 +7987,8 @@ ON CONFLICT (email) DO UPDATE SET
         showToast(`User "${fullName}" updated with ${permissions.length} module(s).`, 'success');
       } else {
         if (state.isLiveSupabase && state.supabase) {
-          const { data, error } = await state.supabase.from('app_users').insert([payload]).select().single();
-          if (error) { showToast(error.message, 'error'); return; }
+          const data = await supabaseUserWrite(p => state.supabase.from('app_users').insert([p]).select().single());
+          if (!data) return;
           state.users.push(data);
         } else {
           state.users.push({ id: 'u-' + Date.now(), ...payload });
