@@ -314,6 +314,7 @@
               </div>
               <div class="pt-1 text-center text-[11px] text-white/60 leading-relaxed">
                 Super Admin login — <button type="button" onclick="fillDemoCredentials()" class="font-bold text-sky-300 hover:underline">kasam.sayed@ncms.com.sa / Ncms@2030</button>
+                <br />Other CRM users — sign in with the email + password set in <span class="font-bold text-white/80">Users &amp; Access</span>.
               </div>
             </form>
           </div>
@@ -7290,7 +7291,7 @@ ON CONFLICT (email) DO UPDATE SET
     document.getElementById('salarySearchInput').addEventListener('input', () => { renderSalaryMaster(); updateCountChips(); });
 
     // ============================================================================
-    // LOGIN & SESSION (single-file demo auth — no server involved)
+    // LOGIN & SESSION (built-in Super Admin + CRM accounts from app_users)
     // ============================================================================
     const DEFAULT_USER_ACCOUNT = { email: 'kasam.sayed@ncms.com.sa', password: 'Ncms@2030' };
     const DEFAULT_SUPABASE_URL = 'https://qaxztkpiiusjeocmctfo.supabase.co'; // NCMS project
@@ -7329,20 +7330,77 @@ ON CONFLICT (email) DO UPDATE SET
       document.getElementById('loginPassword').value = DEFAULT_USER_ACCOUNT.password;
     }
 
-    document.getElementById('loginForm').addEventListener('submit', (e) => {
+    // CRM accounts created in Users & Access live in app_users (Supabase, or
+    // browser storage in local demo mode). Look the email up there when the
+    // built-in Super Admin account does not match.
+    async function authenticateCrmUser(email, password) {
+      let row = null;
+      if (state.supabase) {
+        try {
+          const { data, error } = await state.supabase.from('app_users').select('*').ilike('email', email).maybeSingle();
+          if (!error && data) row = data;
+        } catch (e) { /* fall through to the local lookup */ }
+      }
+      if (!row && Array.isArray(state.users)) {
+        row = state.users.find(u => (u.email || '').toLowerCase() === email) || null;
+      }
+      if (!row) return { ok: false, reason: 'not-found' };
+      if (row.status === 'Suspended' || row.is_active === false) return { ok: false, reason: 'suspended', user: row };
+      const stored = String(row.password || '');
+      if (!stored) return { ok: false, reason: 'no-password', user: row };
+      if (stored !== password) return { ok: false, reason: 'bad-password', user: row };
+      return { ok: true, user: row };
+    }
+
+    // Swap the remembered profile when a different account signs in, so the
+    // header, profile menu and welcome splash show the right person.
+    function adoptLoginProfile(email, userRow) {
+      let prev = {};
+      try { prev = JSON.parse(localStorage.getItem(USER_PROFILE_KEY) || '{}'); } catch (e) { prev = {}; }
+      if ((prev.email || '').toLowerCase() === email) return; // same account — keep edits
+      if (!userRow) { localStorage.removeItem(USER_PROFILE_KEY); return; } // Super Admin → defaults
+      localStorage.setItem(USER_PROFILE_KEY, JSON.stringify({
+        fullName: userRow.full_name || email.split('@')[0],
+        jobTitle: userRow.job_title || '',
+        department: userRow.department || '',
+        role: userRow.role || 'Operation',
+        email,
+        phone: userRow.phone || ''
+      }));
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
       const password = document.getElementById('loginPassword').value;
       const errBox = document.getElementById('loginError');
-      const ok = email === DEFAULT_USER_ACCOUNT.email && password === DEFAULT_USER_ACCOUNT.password;
-      if (!ok) {
-        errBox.textContent = 'Invalid credentials. Use the demo credentials shown below the form.';
-        errBox.classList.remove('hidden');
+      const fail = (msg) => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+
+      // 1) Built-in Super Admin (unchanged)
+      if (email === DEFAULT_USER_ACCOUNT.email && password === DEFAULT_USER_ACCOUNT.password) {
+        errBox.classList.add('hidden');
+        adoptLoginProfile(email, null);
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email, at: new Date().toISOString() }));
+        enterApp(true);
         return;
       }
+
+      // 2) CRM user account created in Users & Access
       errBox.classList.add('hidden');
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ email, at: new Date().toISOString() }));
-      enterApp(true);
+      const res = await authenticateCrmUser(email, password);
+      if (res.ok) {
+        adoptLoginProfile(email, res.user);
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email, at: new Date().toISOString(), sso: 'crm' }));
+        enterApp(true);
+        return;
+      }
+      const MESSAGES = {
+        'suspended': 'Your CRM account is suspended. Ask a Super Admin to re-activate it in Users & Access.',
+        'no-password': 'This CRM account has no password set yet. A Super Admin can add one in Users & Access → Edit user → Password.',
+        'bad-password': 'Invalid credentials. Use the demo credentials shown below the form, or the password set for your account in Users & Access.',
+        'not-found': 'Invalid credentials. Use the demo credentials shown below the form.'
+      };
+      fail(MESSAGES[res.reason] || MESSAGES['not-found']);
     });
 
     function logoutUser() {
