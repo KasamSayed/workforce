@@ -4090,6 +4090,7 @@ ON CONFLICT (email) DO UPDATE SET
 
         if (usrRes.data) {
           state.users = usrRes.data;
+          applyUserAccessGating(); // refresh nav once live app_users rows arrive
         } else if (usrRes.error) {
           console.warn('app_users table not found — run the updated SQL script from the Database & SQL Setup page.', usrRes.error.message);
         }
@@ -4377,7 +4378,7 @@ ON CONFLICT (email) DO UPDATE SET
       return Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
-    function switchView(viewName) {
+    function switchViewCore(viewName) {
       state.activeView = viewName;
       if (viewName === 'database') updateMigrationStatus();
       const sections = ['dashboard', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'users', 'database'];
@@ -4391,6 +4392,8 @@ ON CONFLICT (email) DO UPDATE SET
         btn.className = isActive
           ? 'nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all bg-ncms-cyanLight text-ncms-cyan'
           : 'nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all';
+        // className reset wipes per-user hiding — re-apply it every switch
+        if (btn.dataset.nav && !viewAllowed(btn.dataset.nav)) btn.classList.add('hidden');
       });
 
       const titles = {
@@ -4411,6 +4414,75 @@ ON CONFLICT (email) DO UPDATE SET
       document.getElementById('sidebar').classList.add('-translate-x-full');
       document.getElementById('sidebarBackdrop').classList.add('hidden');
       if (window.lucide) lucide.createIcons();
+    }
+
+    // ============================================================================
+    // PER-USER MODULE ACCESS — a signed-in user sees only the modules the Super
+    // Admin released in Users & Access (app_users.permissions). The built-in
+    // Super Admin (and any Super Admin/Administrator row) always sees everything.
+    // Composes with the global MODULE ACCESS SETTINGS: an item is visible only
+    // when BOTH the global setting allows it AND the user has the permission.
+    // ============================================================================
+    const MODULE_SECTIONS = ['dashboard', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'users', 'database'];
+    const SECTION_PERM = { dashboard: 'dashboard', requisitions: 'requisitions', candidates: 'candidates', agencies: 'agencies', admin: 'admin', salarymaster: 'salarymaster', email: 'email', database: 'database', users: null };
+    const SUPER_ROLES = ['Super Admin', 'Administrator'];
+
+    function currentUserAccess() {
+      let profile = {};
+      try { profile = JSON.parse(localStorage.getItem(USER_PROFILE_KEY) || '{}'); } catch (e) { profile = {}; }
+      const session = getSession();
+      const email = String((session && session.email) || profile.email || '').toLowerCase();
+      if ((email && email === DEFAULT_USER_ACCOUNT.email) || SUPER_ROLES.includes(profile.role)) return null; // unrestricted
+      let perms = null;
+      if (Array.isArray(state.users)) {
+        const row = state.users.find(u => (u.email || '').toLowerCase() === email);
+        if (row) {
+          if (SUPER_ROLES.includes(row.role)) return null;
+          if (Array.isArray(row.permissions)) perms = row.permissions; // live row wins over the login-time copy
+        }
+      }
+      if (!perms && Array.isArray(profile.permissions)) perms = profile.permissions;
+      return new Set(perms || []);
+    }
+
+    function canAccessModule(key) {
+      if (!key) return true;
+      const acc = currentUserAccess();
+      if (!acc) return true;
+      return acc.has(key);
+    }
+
+    function viewAllowed(viewName) {
+      if (viewName === 'users') return currentUserAccess() === null; // Users & Access is Super Admin only
+      const key = SECTION_PERM[viewName];
+      return key ? canAccessModule(key) : true;
+    }
+
+    function applyUserAccessGating() {
+      MODULE_SECTIONS.forEach(s => {
+        const btn = document.querySelector(`.nav-item[data-nav="${s}"]`);
+        if (btn) btn.classList.toggle('hidden', !viewAllowed(s));
+      });
+      // hide the whole "Administration" group when none of its items are visible
+      const adminBtn = document.querySelector('.nav-item[data-nav="admin"]');
+      if (adminBtn && adminBtn.parentElement) {
+        const g = adminBtn.parentElement;
+        const anyVisible = ['admin', 'salarymaster', 'email', 'users', 'database'].some(s => {
+          const b = g.querySelector(`.nav-item[data-nav="${s}"]`);
+          return b && !b.classList.contains('hidden');
+        });
+        g.classList.toggle('hidden', !anyVisible);
+      }
+    }
+
+    function switchView(viewName) {
+      if (!viewAllowed(viewName)) {
+        showToast('Your account does not have access to this module. Ask the Super Admin to release it in Users & Access.', 'error');
+        const firstAllowed = MODULE_SECTIONS.find(s => viewAllowed(s));
+        if (firstAllowed && firstAllowed !== viewName) return switchViewCore(firstAllowed);
+        return;
+      }
+      return switchViewCore(viewName);
     }
 
     function showToast(message, type = 'success') {
@@ -7313,6 +7385,7 @@ ON CONFLICT (email) DO UPDATE SET
 
     function enterApp(justLoggedIn) {
       document.getElementById('loginGate').classList.add('hidden');
+      applyUserAccessGating();
       updateUserChips();
       switchView('dashboard');
       if (justLoggedIn) {
@@ -7365,7 +7438,8 @@ ON CONFLICT (email) DO UPDATE SET
         department: userRow.department || '',
         role: userRow.role || 'Operation',
         email,
-        phone: userRow.phone || ''
+        phone: userRow.phone || '',
+        permissions: Array.isArray(userRow.permissions) ? userRow.permissions : []
       }));
     }
 
@@ -7789,6 +7863,7 @@ ON CONFLICT (email) DO UPDATE SET
       if (state.activeView && !access[state.activeView] && state.activeView !== 'users') {
         switchView('dashboard');
       }
+      applyUserAccessGating(); // re-apply per-user restrictions on top of the global settings
     }
 
     function saveAccessSettings() {
