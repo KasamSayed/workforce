@@ -365,6 +365,14 @@
             </span>
           </button>
 
+          <button data-nav="pipeline" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="plane-takeoff" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Pipeline</span>
+            </span>
+            <span id="navPipelineBadge" class="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">0</span>
+          </button>
+
           <button data-nav="requisitions" class="nav-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all">
             <span class="flex items-center gap-2.5 min-w-0">
               <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
@@ -656,6 +664,37 @@
                   </tfoot>
                 </table>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 1B: PIPELINE (candidates whose flight tickets are booked / arrived in KSA) -->
+        <section id="view-pipeline" class="hidden space-y-3.5">
+          <div class="bg-white rounded-xl border border-slate-200/90 p-3 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-50 border border-violet-200 text-[10px] font-bold text-violet-700"><i data-lucide="plane" class="w-3 h-3"></i><span>Tickets Booked: <b id="pipelineBookedCount">0</b></span></span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-fuchsia-50 border border-fuchsia-200 text-[10px] font-bold text-fuchsia-700"><i data-lucide="flag" class="w-3 h-3"></i><span>Arrived In KSA: <b id="pipelineArrivedCount">0</b></span></span>
+            </div>
+            <input id="pipelineSearch" type="text" oninput="renderPipeline()" placeholder="Search name, passport, trade…" class="w-full md:w-64 px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-left">
+                    <th class="px-3 py-2 font-bold">Candidate</th>
+                    <th class="px-3 py-2 font-bold">Passport No</th>
+                    <th class="px-3 py-2 font-bold">Nationality</th>
+                    <th class="px-3 py-2 font-bold">Trade</th>
+                    <th class="px-3 py-2 font-bold">Agency</th>
+                    <th class="px-3 py-2 font-bold">Requisition</th>
+                    <th class="px-3 py-2 font-bold">Status</th>
+                    <th class="px-3 py-2 font-bold">Flight Ticket</th>
+                    <th class="px-3 py-2 font-bold">Tentative Joining</th>
+                  </tr>
+                </thead>
+                <tbody id="pipelineTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -2195,6 +2234,7 @@ ON CONFLICT (email) DO UPDATE SET
           </div>
           <div id="userPermWrap" class="grid grid-cols-2 gap-1.5">
             <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"><span>Dashboard</span><input type="checkbox" data-perm="dashboard" onchange="updateUserPermCount()" class="w-3.5 h-3.5 accent-[#0491DE]" checked /></label>
+            <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"><span>Pipeline</span><input type="checkbox" data-perm="pipeline" onchange="updateUserPermCount()" class="w-3.5 h-3.5 accent-[#0491DE]" checked /></label>
             <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"><span>Requisitions</span><input type="checkbox" data-perm="requisitions" onchange="updateUserPermCount()" class="w-3.5 h-3.5 accent-[#0491DE]" checked /></label>
             <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"><span>Candidate Details</span><input type="checkbox" data-perm="candidates" onchange="updateUserPermCount()" class="w-3.5 h-3.5 accent-[#0491DE]" checked /></label>
             <label class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"><span>Agency Performance</span><input type="checkbox" data-perm="agencies" onchange="updateUserPermCount()" class="w-3.5 h-3.5 accent-[#0491DE]" checked /></label>
@@ -4361,7 +4401,7 @@ ON CONFLICT (email) DO UPDATE SET
     function switchViewCore(viewName) {
       state.activeView = viewName;
       if (viewName === 'database') updateMigrationStatus();
-      const sections = ['dashboard', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'users', 'database'];
+      const sections = ['dashboard', 'pipeline', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'users', 'database'];
       sections.forEach(s => {
         const el = document.getElementById(`view-${s}`);
         if (el) el.classList.toggle('hidden', s !== viewName);
@@ -4378,6 +4418,7 @@ ON CONFLICT (email) DO UPDATE SET
 
       const titles = {
         dashboard: ['Executive Dashboard', 'Real-time manpower requisition overview, agency allocations & mobilization pipeline'],
+        pipeline: ['Mobilization Pipeline', 'Candidates whose flight tickets are booked and who have arrived in KSA — live from the candidate tracker'],
         requisitions: ['Manpower Requisitions', 'Create approved job requisitions, configure allowances, and allocate quotas to agencies'],
         candidates: ['Candidate Details & Documents', 'Preview full candidate profiles, track progress, and manage CV, Passport, Visa Copy, Iqama, Offer Letters & supporting docs'],
         agencies: ['Agency Performance & SLA', 'Evaluate recruitment agency conversion rates, quota fulfillment, and mobilization velocity'],
@@ -4403,8 +4444,8 @@ ON CONFLICT (email) DO UPDATE SET
     // Composes with the global MODULE ACCESS SETTINGS: an item is visible only
     // when BOTH the global setting allows it AND the user has the permission.
     // ============================================================================
-    const MODULE_SECTIONS = ['dashboard', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'users', 'database'];
-    const SECTION_PERM = { dashboard: 'dashboard', requisitions: 'requisitions', candidates: 'candidates', agencies: 'agencies', admin: 'admin', salarymaster: 'salarymaster', email: 'email', database: 'database', users: null };
+    const MODULE_SECTIONS = ['dashboard', 'pipeline', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'users', 'database'];
+    const SECTION_PERM = { dashboard: 'dashboard', pipeline: 'pipeline', requisitions: 'requisitions', candidates: 'candidates', agencies: 'agencies', admin: 'admin', salarymaster: 'salarymaster', email: 'email', database: 'database', users: null };
     const SUPER_ROLES = ['Super Admin', 'Administrator'];
 
     function currentUserAccess() {
@@ -4534,6 +4575,51 @@ ON CONFLICT (email) DO UPDATE SET
       openModal('supabaseModal');
     }
 
+    const PIPELINE_STATUSES = ['Flight Booked', 'Arrived In Ksa'];
+
+    function renderPipeline() {
+      const tbody = document.getElementById('pipelineTableBody');
+      if (!tbody) return;
+      const all = (state.candidates || []).filter(c => PIPELINE_STATUSES.includes(normalizeCandidateStatus(c.status)));
+      const q = String((document.getElementById('pipelineSearch') || {}).value || '').toLowerCase().trim();
+      const agencyName = id => { const a = (state.agencies || []).find(x => x.id === id); return (a && (a.agency_name || a.name)) || '—'; };
+      const reqCode = id => ((state.requisitions || []).find(r => r.id === id) || {}).req_code || '—';
+      const statusColor = s => s === 'Arrived In Ksa' ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200' : 'bg-violet-50 text-violet-700 border-violet-200';
+      const rows = all
+        .filter(c => !q || [c.full_name, c.passport_no, c.nationality, c.visa_trade].some(v => String(v || '').toLowerCase().includes(q)))
+        .sort((a, b) => ((a.status === 'Arrived In Ksa') - (b.status === 'Arrived In Ksa')) || String(a.full_name || '').localeCompare(String(b.full_name || '')));
+      const arrivedCount = all.filter(c => c.status === 'Arrived In Ksa').length;
+      const bookedEl = document.getElementById('pipelineBookedCount');
+      const arrivedEl = document.getElementById('pipelineArrivedCount');
+      if (bookedEl) bookedEl.textContent = all.length - arrivedCount;
+      if (arrivedEl) arrivedEl.textContent = arrivedCount;
+      const badge = document.getElementById('navPipelineBadge');
+      if (badge) badge.textContent = all.length;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400 text-xs">No candidates with booked flight tickets or arrived in KSA yet — they appear here automatically once their status is set to Flight Booked or Arrived In Ksa.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(c => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="px-3 py-2">
+            <div class="flex items-center gap-2 min-w-0">
+              ${c.profile_pic_url ? `<img src="${c.profile_pic_url}" alt="" class="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0" />` : `<span class="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold flex items-center justify-center shrink-0">${String(c.full_name || '?').slice(0, 1).toUpperCase()}</span>`}
+              <span class="font-semibold text-slate-800 truncate max-w-[160px]">${c.full_name || '—'}</span>
+            </div>
+          </td>
+          <td class="px-3 py-2">${c.passport_no || '—'}</td>
+          <td class="px-3 py-2">${c.nationality || '—'}</td>
+          <td class="px-3 py-2">${c.visa_trade || '—'}</td>
+          <td class="px-3 py-2">${agencyName(c.agency_id)}</td>
+          <td class="px-3 py-2">${reqCode(c.requisition_id)}</td>
+          <td class="px-3 py-2"><span class="inline-flex px-2 py-0.5 rounded-full border text-[10px] font-bold ${statusColor(c.status)}">${c.status === 'Arrived In Ksa' ? 'Arrived In KSA' : c.status}</span></td>
+          <td class="px-3 py-2">${c.doc_flight_ticket ? '<span class="inline-flex items-center gap-1 text-emerald-600 font-semibold"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>Attached</span>' : '<span class="text-slate-400">—</span>'}</td>
+          <td class="px-3 py-2">${c.tentative_joining_date || '—'}</td>
+        </tr>
+      `).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
     function renderAll() {
       document.getElementById('navReqBadge').textContent = state.requisitions.length;
       document.getElementById('navCandBadge').textContent = state.candidates.length;
@@ -4541,6 +4627,7 @@ ON CONFLICT (email) DO UPDATE SET
       document.getElementById('navSalaryBadge').textContent = state.salaryMaster.length;
 
       renderDashboard();
+      renderPipeline();
       renderRequisitions();
       renderCandidates();
       renderAgencies();
@@ -7820,7 +7907,7 @@ ON CONFLICT (email) DO UPDATE SET
     // ============================================================================
     // MODULE ACCESS SETTINGS
     // ============================================================================
-    const ACCESS_MODULES = ['dashboard', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'database'];
+    const ACCESS_MODULES = ['dashboard', 'pipeline', 'requisitions', 'candidates', 'agencies', 'admin', 'salarymaster', 'email', 'database'];
 
     function getAccessSettings() {
       let a = {};
