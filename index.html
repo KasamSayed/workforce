@@ -430,24 +430,6 @@
 
       <!-- Signed-in User Card moved to the top-right profile menu (per request) -->
       <div class="px-3 pt-3 hidden"></div>
-
-      <!-- Bottom Supabase Connection Status Card -->
-      <div class="p-3 border-t border-slate-100 bg-slate-50/70">
-        <div class="bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xs">
-          <div class="flex items-center justify-between gap-1 mb-1">
-            <span id="dbStatusLabel" class="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 truncate">
-              <span id="dbStatusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-              <span>Local Demo Mode</span>
-            </span>
-            <button type="button" onclick="openSupabaseModal()" class="text-[11px] font-semibold text-ncms-cyan hover:text-ncms-cyanDark underline shrink-0">
-              Config
-            </button>
-          </div>
-          <p id="dbStatusSub" class="text-[10px] text-slate-500 leading-tight">
-            Browser storage active. Link Supabase for live DB sync.
-          </p>
-        </div>
-      </div>
     </aside>
 
     <!-- Main Content Area -->
@@ -463,11 +445,6 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 live-blink-dot"></span>
-            <span>⚡ LIVE TXN</span>
-          </span>
-          <span id="topbarUserChip" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600"></span>
           <div class="relative shrink-0" id="profileMenuWrap">
             <button type="button" onclick="toggleProfileMenu(event)" class="inline-flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border border-slate-200 bg-white hover:border-ncms-cyan/60 hover:shadow-sm transition">
               <span id="headerUserAvatar" class="w-7 h-7 rounded-full bg-ncms-cyanLight border border-ncms-cyan/30 text-ncms-cyan text-[10px] font-extrabold flex items-center justify-center overflow-hidden shrink-0">NA</span>
@@ -1199,7 +1176,7 @@
                 </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
-                  <input id="inlineSbKey" type="password" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFheHp0a3BpaXVzamVvY21jdGZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY5NzUsImV4cCI6MjExMTUxMjk3NX0.N51-bFPZffFgkKUFBjJrx43KScjtjGBPRVTXzstav8c" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
+                  <input id="inlineSbKey" type="password" value="" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
                 </div>
                 <div class="p-2 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-sky-800 flex items-start gap-2">
                   <i data-lucide="info" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
@@ -1323,7 +1300,7 @@ CREATE TABLE IF NOT EXISTS public.requisitions (
 
 ALTER TABLE public.requisitions ADD COLUMN IF NOT EXISTS pending_to_hire_qty INT NOT NULL DEFAULT 0;
 
--- 3. AGENCY ALLOCATIONS (Interlinks Requisitions <-> Agencies)
+-- 3. AGENCY ALLOCATIONS (Interlinks Requisitions ↔ Agencies)
 --    Rule: each agency can be assigned UP TO the full Requisition QTY.
 --    The SAME QTY may be given to MULTIPLE agencies (competitive sourcing):
 --    only a single agency exceeding the Requisition QTY is blocked.
@@ -1429,7 +1406,7 @@ CREATE TABLE IF NOT EXISTS public.candidates (
   doc_flight_ticket JSONB,
   doc_visa_copy JSONB,
   doc_others JSONB DEFAULT '[]'::jsonb,
-  CONSTRAINT max_five_other_docs CHECK (jsonb_array_length(doc_others) <= 5),
+  CONSTRAINT max_five_other_docs CHECK (jsonb_array_length(doc_others) &lt;= 5),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -1622,7 +1599,7 @@ LEFT JOIN (
     requisition_id,
     COUNT(*)::INT AS active_or_mobilized_qty
   FROM public.candidates
-  WHERE status <> 'Rejected / Declined'
+  WHERE status &lt;&gt; 'Rejected / Declined'
   GROUP BY requisition_id
 ) c_active ON c_active.requisition_id = r.id
 WHERE GREATEST(0, COALESCE(r.qty, 0) - COALESCE(c_active.active_or_mobilized_qty, 0)) > 0;
@@ -1777,7 +1754,7 @@ CREATE TRIGGER on_auth_user_provisioned
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS phone TEXT;
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS password TEXT;
 
-DELETE FROM public.app_users WHERE lower(email) <> 'kasam.sayed@ncms.com.sa';
+DELETE FROM public.app_users WHERE lower(email) &lt;&gt; 'kasam.sayed@ncms.com.sa';
 
 INSERT INTO public.app_users
   (full_name, email, phone, password, job_title, department, role, permissions, status, auth_source)
@@ -2767,7 +2744,7 @@ ON CONFLICT (email) DO UPDATE SET
         </div>
         <div>
           <label class="block text-[11px] font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
-          <input id="modalSbKey" type="password" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFheHp0a3BpaXVzamVvY21jdGZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY5NzUsImV4cCI6MjExMTUxMjk3NX0.N51-bFPZffFgkKUFBjJrx43KScjtjGBPRVTXzstav8c" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
+          <input id="modalSbKey" type="password" value="" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:border-ncms-cyan" />
         </div>
         <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-sky-800 flex items-start gap-2">
           <i data-lucide="info" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
@@ -4349,9 +4326,12 @@ ON CONFLICT (email) DO UPDATE SET
     }
 
     function updateConnectionBadge(isLive) {
+      // The sidebar connection card was removed — keep this as a safe no-op so
+      // the Supabase init / disconnect flows keep working unchanged.
       const dot = document.getElementById('dbStatusDot');
       const label = document.getElementById('dbStatusLabel');
       const sub = document.getElementById('dbStatusSub');
+      if (!label || !dot || !sub) return;
       if (isLive) {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
         label.innerHTML = `<span id="dbStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span><span>Supabase Live Sync</span>`;
@@ -6233,7 +6213,7 @@ ON CONFLICT (email) DO UPDATE SET
 
       document.getElementById('smTableTotalSum').textContent = formatCurrency(list.reduce((s, x) => s + Number(x.total_salary || 0), 0));
 
-      // Salary Master <-> Requisition interlink: trade title suggestions datalist
+      // Salary Master ↔ Requisition interlink: trade title suggestions datalist
       const tradeDatalist = document.getElementById('salaryTradeSuggestions');
       if (tradeDatalist) {
         tradeDatalist.innerHTML = all.map(s => `<option value="${s.trade_title}"></option>`).join('');
@@ -8301,6 +8281,12 @@ ON CONFLICT (email) DO UPDATE SET
 
     function bootstrapApp() {
       loadLocalState();
+      // pre-fill the Supabase connection fields from JS so the key stays out of
+      // the HTML source (it is still public-by-design — protected by RLS)
+      ['inlineSbKey', 'modalSbKey'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.value) el.value = DEFAULT_SUPABASE_ANON_KEY;
+      });
       initCountryOptions();
       renderAll();
       decorateSqlSchemaBlock();
